@@ -1,0 +1,306 @@
+/* ==========================================================================
+   Ida & Lince · Betrothal Invitation Interactions
+   - Split-door cover gate
+   - Floating champagne-gold & ivory petal canvas
+   - Scroll-triggered reveal animations
+   - Scroll-pinned curtain-reveal photo reel
+   - .ics calendar file generator
+   - Live countdown to 4 Feb 2027, 5:30 PM IST
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  const gate = document.getElementById("gate");
+  const openBtn = document.getElementById("openBtn");
+  const replayBtn = document.getElementById("replayBtn");
+  const petalsCanvas = document.getElementById("petals");
+  const addCalBtn = document.getElementById("addCalBtn");
+  const toastEl = document.getElementById("toast");
+
+  /* ---------- Toast Helper ---------- */
+  let toastTimer = null;
+  function showToast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove("show");
+    }, 3200);
+  }
+
+  /* ---------- 1. Split-Door Cover Gate ---------- */
+  function openInvitation() {
+    if (!gate) return;
+    gate.classList.add("opened");
+    document.body.classList.remove("locked");
+    startPetals();
+  }
+
+  function replayGate() {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!gate) return;
+    gate.classList.remove("opened");
+    document.body.classList.add("locked");
+    if (petalsCanvas) petalsCanvas.classList.remove("active");
+  }
+
+  if (openBtn) {
+    openBtn.addEventListener("click", openInvitation);
+  }
+  if (replayBtn) {
+    replayBtn.addEventListener("click", replayGate);
+  }
+
+  /* ---------- 2. Floating Champagne-Gold & Ivory Petals Canvas ---------- */
+  let petalRaf = null;
+  let petalsRunning = false;
+
+  function startPetals() {
+    if (!petalsCanvas) return;
+    petalsCanvas.classList.add("active");
+    if (petalsRunning) return;
+    petalsRunning = true;
+
+    const ctx = petalsCanvas.getContext("2d");
+    if (!ctx) return;
+
+    const colors = [
+      "rgba(236, 212, 151, 0.55)",
+      "rgba(201, 164, 76, 0.48)",
+      "rgba(251, 247, 238, 0.55)",
+      "rgba(244, 236, 218, 0.45)"
+    ];
+
+    let width = 0;
+    let height = 0;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      petalsCanvas.width = Math.floor(width * dpr);
+      petalsCanvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+
+    const count = 22;
+    const items = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height - height,
+      r: 3.5 + Math.random() * 4.5,
+      vy: 0.45 + Math.random() * 0.75,
+      vx: -0.35 + Math.random() * 0.7,
+      rot: Math.random() * Math.PI * 2,
+      vrot: -0.015 + Math.random() * 0.03,
+      sway: Math.random() * Math.PI * 2,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+
+    function tick() {
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
+        p.sway += 0.018;
+        p.x += p.vx + Math.sin(p.sway) * 0.32;
+        p.y += p.vy;
+        p.rot += p.vrot;
+
+        if (p.y > height + 20) {
+          p.y = -20;
+          p.x = Math.random() * width;
+        }
+        if (p.x < -20) p.x = width + 20;
+        if (p.x > width + 20) p.x = -20;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        // Delicate tapered olive leaf / petal silhouette
+        ctx.ellipse(0, 0, p.r * 1.45, p.r * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      petalRaf = requestAnimationFrame(tick);
+    }
+
+    if (petalRaf) cancelAnimationFrame(petalRaf);
+    tick();
+  }
+
+  /* ---------- 3. Scroll-Triggered Reveal Animations ---------- */
+  const revealEls = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && revealEls.length) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.14, rootMargin: "0px 0px -30px 0px" }
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("in"));
+  }
+
+  /* ---------- 4. Scroll-Pinned Curtain-Reveal Photo Reel ---------- */
+  const reel = document.getElementById("reel");
+  const layers = Array.from(document.querySelectorAll("#reel .layer"));
+  const reelCount = document.getElementById("reelCount");
+  const reelCap = document.getElementById("reelCap");
+  const reelDots = Array.from(document.querySelectorAll("#reelDots .reel-dot"));
+
+  const captions = layers.map((l) => l.getAttribute("data-caption") || "");
+  let lastIdx = -1;
+
+  function updateReel() {
+    if (!reel || layers.length < 2) return;
+    const rect = reel.getBoundingClientRect();
+    const scrollable = reel.offsetHeight - window.innerHeight;
+    if (scrollable <= 0) return;
+
+    const progress = Math.min(Math.max(-rect.top / scrollable, 0), 1);
+    const transitions = layers.length - 1;
+    const scaled = progress * transitions;
+
+    for (let i = 1; i < layers.length; i++) {
+      const local = Math.min(Math.max(scaled - (i - 1), 0), 1);
+      const insetTop = (1 - local) * 100;
+      layers[i].style.clipPath = `inset(${insetTop.toFixed(2)}% 0 0 0)`;
+    }
+
+    const activeIdx = Math.min(
+      layers.length - 1,
+      Math.max(0, Math.round(scaled))
+    );
+
+    if (activeIdx !== lastIdx) {
+      lastIdx = activeIdx;
+      const numStr = String(activeIdx + 1).padStart(2, "0");
+      const totStr = String(layers.length).padStart(2, "0");
+      if (reelCount) reelCount.textContent = `${numStr} / ${totStr}`;
+      if (reelCap) {
+        reelCap.style.opacity = "0";
+        setTimeout(() => {
+          reelCap.textContent = captions[activeIdx];
+          reelCap.style.opacity = "1";
+        }, 120);
+      }
+      reelDots.forEach((dot, idx) => {
+        dot.classList.toggle("active", idx === activeIdx);
+      });
+    }
+  }
+
+  let reelTicking = false;
+  function onScrollReel() {
+    if (!reelTicking) {
+      reelTicking = true;
+      requestAnimationFrame(() => {
+        updateReel();
+        reelTicking = false;
+      });
+    }
+  }
+
+  window.addEventListener("scroll", onScrollReel, { passive: true });
+  window.addEventListener("resize", updateReel);
+  updateReel();
+
+  // Interactive dot navigation
+  reelDots.forEach((dot, idx) => {
+    dot.addEventListener("click", () => {
+      if (!reel || layers.length < 2) return;
+      const scrollable = reel.offsetHeight - window.innerHeight;
+      const targetProgress = idx / (layers.length - 1);
+      const reelTop = reel.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({
+        top: reelTop + targetProgress * scrollable,
+        behavior: "smooth"
+      });
+    });
+  });
+
+  /* ---------- 5. Add to Calendar (.ics Download) ---------- */
+  if (addCalBtn) {
+    addCalBtn.addEventListener("click", () => {
+      // Thursday, 4 February 2027, 5:30 PM – 9:30 PM IST (UTC+5:30 => 12:00Z – 16:00Z)
+      const icsLines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Ida & Lince//Betrothal Invitation//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "BEGIN:VEVENT",
+        "UID:ida-lince-betrothal-20270204@betrothal",
+        "DTSTAMP:20261225T060000Z",
+        "DTSTART:20270204T120000Z",
+        "DTEND:20270204T160000Z",
+        "SUMMARY:Betrothal of Ida Abraham & Lince Mathew",
+        "DESCRIPTION:By the grace of God\\, join us for the Betrothal Ceremony of Ida Abraham & Lince Mathew at St. Mary's Forane Church\\, Mullenkolly\\, followed by Reception at Parish Hall. Directions: https://maps.app.goo.gl/7qpM5vmpaHrw114F7?g_st=iw",
+        "LOCATION:St. Mary's Forane Church\\, Mullenkolly\\, Wayanad\\, Kerala",
+        "URL:https://maps.app.goo.gl/7qpM5vmpaHrw114F7?g_st=iw",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+
+      try {
+        const blob = new Blob([icsLines], { type: "text/calendar;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "Ida-and-Lince-Betrothal.ics";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("Calendar invite downloaded (Feb 4, 2027 · 5:30 PM)");
+      } catch (_err) {
+        showToast("Event: Thu, Feb 4, 2027 at 5:30 PM · St. Mary's Forane Church");
+      }
+    });
+  }
+
+  /* ---------- 6. Live Countdown to Feb 4, 2027, 5:30 PM IST ---------- */
+  const targetTs = new Date("2027-02-04T17:30:00+05:30").getTime();
+  const dEl = document.getElementById("cdDays");
+  const hEl = document.getElementById("cdHours");
+  const mEl = document.getElementById("cdMins");
+  const sEl = document.getElementById("cdSecs");
+  const gridEl = document.getElementById("timerGrid");
+  const doneEl = document.getElementById("timerDone");
+
+  let countdownInterval = null;
+
+  function updateCountdown() {
+    const diff = targetTs - Date.now();
+    if (diff <= 0) {
+      if (gridEl) gridEl.style.display = "none";
+      if (doneEl) doneEl.hidden = false;
+      if (countdownInterval) clearInterval(countdownInterval);
+      return;
+    }
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+    const mins = Math.floor((diff / (1000 * 60)) % 60);
+    const secs = Math.floor((diff / 1000) % 60);
+
+    if (dEl) dEl.textContent = String(days).padStart(2, "0");
+    if (hEl) hEl.textContent = String(hours).padStart(2, "0");
+    if (mEl) mEl.textContent = String(mins).padStart(2, "0");
+    if (sEl) sEl.textContent = String(secs).padStart(2, "0");
+  }
+
+  updateCountdown();
+  countdownInterval = setInterval(updateCountdown, 1000);
+})();
