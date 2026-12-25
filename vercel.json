@@ -1,0 +1,4 @@
+{
+  "buildCommand": "mkdir -p public && (unzip -o ida-lince-betrothal.zip -d public || python3 -m zipfile -e ida-lince-betrothal.zip public)",
+  "outputDirectory": "public"
+}
