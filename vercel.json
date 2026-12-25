@@ -1,4 +1,4 @@
 {
-  "buildCommand": "mkdir -p public && (unzip -o ida-lince-betrothal.zip -d public || python3 -m zipfile -e ida-lince-betrothal.zip public)",
+  "buildCommand": "mkdir -p public && cp *.jpg *.png public/ && cp index.txt public/index.html && cp styles.txt public/styles.css && cp script.txt public/script.js",
   "outputDirectory": "public"
 }
